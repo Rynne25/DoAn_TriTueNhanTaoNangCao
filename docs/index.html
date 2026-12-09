@@ -732,9 +732,9 @@ function renderSummaryCard(title, res, latencyMs, accentColor) {
   const tIcons = { lecturer: "👨‍🏫", training_program: "📚", facility: "🏢", others: "📌" };
   const tIcon = tIcons[tRaw] || "📌";
 
-  let statusColor = "#10B981", statusText = lang === "vi" ? "Độ chắc chắn cao" : "High Certainty";
-  if (joint < 62) { statusColor = "#F43F5E"; statusText = lang === "vi" ? "Ngữ cảnh phân vân" : "Ambiguous Signal"; }
-  else if (joint < 82 || avgGap < 50) { statusColor = "#F59E0B"; statusText = lang === "vi" ? "Độ chắc chắn vừa" : "Moderate Certainty"; }
+  let statusColor = "#10B981", statusText = lang === "vi" ? "Tin cậy cao" : "High Certainty";
+  if (joint < 62) { statusColor = "#F43F5E"; statusText = lang === "vi" ? "Tin cậy thấp" : "Ambiguous Signal"; }
+  else if (joint < 82 || avgGap < 50) { statusColor = "#F59E0B"; statusText = lang === "vi" ? "Tin cậy vừa" : "Moderate Certainty"; }
 
   const lblSent = lang === "vi" ? "CẢM XÚC" : "SENTIMENT";
   const lblTopic = lang === "vi" ? "CHỦ ĐỀ" : "TOPIC";
@@ -772,12 +772,12 @@ function renderSummaryCard(title, res, latencyMs, accentColor) {
         </div>
       </div>
     </div>
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; background:rgba(15,23,42,0.65); border:1px solid rgba(148,163,184,0.16); border-radius:10px; padding:0.36rem 0.65rem; font-size:0.74rem;">
-      <span style="display:inline-flex; align-items:center; gap:0.35rem; color:${statusColor}; font-weight:700;">
-        <span style="width:7px; height:7px; border-radius:50%; background:${statusColor}; box-shadow:0 0 8px ${statusColor};"></span>${statusText}
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.3rem; background:rgba(15,23,42,0.65); border:1px solid rgba(148,163,184,0.16); border-radius:10px; padding:0.34rem 0.58rem; font-size:0.71rem;">
+      <span style="display:inline-flex; align-items:center; gap:0.32rem; color:${statusColor}; font-weight:700; white-space:nowrap;">
+        <span style="width:7px; height:7px; border-radius:50%; background:${statusColor}; box-shadow:0 0 8px ${statusColor}; flex-shrink:0;"></span>${statusText}
       </span>
-      <span style="color:#CBD5E1;">${lblJoint}: <b style="color:#22D3EE; font-family:'JetBrains Mono',monospace;">${joint.toFixed(1)}%</b></span>
-      <span style="color:#CBD5E1;">${lblGap}: <b style="color:#34D399; font-family:'JetBrains Mono',monospace;">+${avgGap.toFixed(0)}%</b></span>
+      <span title="sqrt(Sent × Topic)" style="color:#CBD5E1; white-space:nowrap;">${lblJoint}: <b style="color:#22D3EE; font-family:'JetBrains Mono',monospace;">${joint.toFixed(1)}%</b></span>
+      <span title="Avg(Top1 - Top2)" style="color:#CBD5E1; white-space:nowrap;">${lblGap}: <b style="color:#34D399; font-family:'JetBrains Mono',monospace;">+${avgGap.toFixed(0)}%</b></span>
     </div>
   </div>`;
 }

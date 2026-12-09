@@ -523,13 +523,13 @@ def render_feature_summary_card(
 
     if joint_conf >= 82.0 and avg_margin >= 50.0:
         status_color = "#10B981"
-        status_text = "Độ chắc chắn cao" if lang == "vi" else "High Certainty"
+        status_text = "Tin cậy cao" if lang == "vi" else "High Certainty"
     elif joint_conf >= 62.0:
         status_color = "#F59E0B"
-        status_text = "Độ chắc chắn vừa" if lang == "vi" else "Moderate Certainty"
+        status_text = "Tin cậy vừa" if lang == "vi" else "Moderate Certainty"
     else:
         status_color = "#F43F5E"
-        status_text = "Ngữ cảnh phân vân" if lang == "vi" else "Ambiguous Signal"
+        status_text = "Tin cậy thấp" if lang == "vi" else "Ambiguous Signal"
 
     lbl_sent = "CẢM XÚC" if lang == "vi" else "SENTIMENT"
     lbl_topic = "CHỦ ĐỀ" if lang == "vi" else "TOPIC"
@@ -576,13 +576,13 @@ def render_feature_summary_card(
         f'</div>'
         f'</div>'
         # Tier 2: Smart Status Strip
-        f'<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; '
-        f'background:#161F30; border:1px solid #26334D; border-radius:8px; padding:0.36rem 0.65rem; font-size:0.74rem;">'
-        f'<span style="display:inline-flex; align-items:center; gap:0.35rem; color:{status_color}; font-weight:600;">'
-        f'<span style="width:7px; height:7px; border-radius:50%; background:{status_color};"></span>'
+        f'<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.3rem; '
+        f'background:#161F30; border:1px solid #26334D; border-radius:8px; padding:0.34rem 0.58rem; font-size:0.71rem;">'
+        f'<span style="display:inline-flex; align-items:center; gap:0.32rem; color:{status_color}; font-weight:600; white-space:nowrap;">'
+        f'<span style="width:7px; height:7px; border-radius:50%; background:{status_color}; flex-shrink:0;"></span>'
         f'{status_text}</span>'
-        f'<span style="color:#CBD5E1;">{lbl_joint}: <b style="color:#38BDF8; font-family:\'Geist Mono\',monospace;">{joint_conf:.1f}%</b></span>'
-        f'<span style="color:#CBD5E1;">{lbl_gap}: <b style="color:#34D399; font-family:\'Geist Mono\',monospace;">+{avg_margin:.0f}%</b></span>'
+        f'<span title="Trung bình nhân độ tin cậy 2 nhánh: sqrt(Sent × Topic)" style="color:#CBD5E1; white-space:nowrap;">{lbl_joint}: <b style="color:#38BDF8; font-family:\'Geist Mono\',monospace;">{joint_conf:.1f}%</b></span>'
+        f'<span title="Trung bình hiệu xác suất Top-1 và Top-2 trên 2 nhánh" style="color:#CBD5E1; white-space:nowrap;">{lbl_gap}: <b style="color:#34D399; font-family:\'Geist Mono\',monospace;">+{avg_margin:.0f}%</b></span>'
         f'</div>'
         f'</div>',
         unsafe_allow_html=True,
