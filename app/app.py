@@ -41,9 +41,11 @@ try:
         make_token_importance_chart,
         render_kpi_grid,
         render_section_header,
+        render_english_translation,
         render_segmented_tokens,
         render_top_title_bar,
     )
+    from app.translator import has_azure_translator_credentials, translate_vi_to_en
 except (ImportError, ModuleNotFoundError):
     from ui_charts import (
         compute_prediction_features,
@@ -62,9 +64,11 @@ except (ImportError, ModuleNotFoundError):
         make_token_importance_chart,
         render_kpi_grid,
         render_section_header,
+        render_english_translation,
         render_segmented_tokens,
         render_top_title_bar,
     )
+    from translator import has_azure_translator_credentials, translate_vi_to_en
 
 from data.dataset import SENTIMENT_LABELS, TOPIC_LABELS, segment_text
 from models.baseline_model import VietnameseFeedbackBaseline
@@ -260,6 +264,24 @@ def render_live_demo_tab(lang: str, baseline_model: Any, phobert_model: Any) -> 
         inject_realtime_typing_hook()
 
         cleaned = text_input.strip()
+        if cleaned:
+            tr_cache = st.session_state.setdefault("_vi_en_translation_cache", {})
+            azure_ready = has_azure_translator_credentials()
+            cache_key = f"{int(azure_ready)}::{cleaned}"
+            tr_res = tr_cache.get(cache_key)
+            if tr_res is None:
+                tr_res = translate_vi_to_en(cleaned)
+                if tr_res["source"] in ("azure", "preset"):
+                    if len(tr_cache) > 200:
+                        tr_cache.clear()
+                    tr_cache[cache_key] = tr_res
+            render_english_translation(
+                translated_text=tr_res["text"],
+                source=tr_res["source"],
+                lang=lang,
+                error_msg=tr_res["error"],
+            )
+
         segmented = segment_text(cleaned) if cleaned else ""
         if segmented:
             render_segmented_tokens(segmented, lang=lang)

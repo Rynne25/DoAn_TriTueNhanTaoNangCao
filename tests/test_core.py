@@ -207,10 +207,72 @@ test_baseline_fit_and_predict = test_baseline_fit_predict
 test_phobert_architecture_and_predict = test_phobert_forward_save_load
 
 
+def test_translator_module() -> None:
+    import io
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from app.translator import (
+        build_azure_translate_url,
+        load_azure_translator_config,
+        translate_vi_to_en,
+    )
+
+    custom_url = build_azure_translate_url("https://rynne.cognitiveservices.azure.com/", "vi", "en")
+    assert custom_url.startswith("https://rynne.cognitiveservices.azure.com/translator/text/v3.0/translate?")
+    assert "from=vi" in custom_url and "to=en" in custom_url
+
+    global_url = build_azure_translate_url("https://api.cognitive.microsofttranslator.com", "vi", "en")
+    assert global_url.startswith("https://api.cognitive.microsofttranslator.com/translate?")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        fake_env = Path(tmpdir) / ".env"
+        fake_env.write_text(
+            "AZURE_TRANSLATOR_KEY=dummy_key_1\nAZURE_TRANSLATOR_REGION=eastasia\nAZURE_TRANSLATOR_ENDPOINT=https://rynne.cognitiveservices.azure.com\n",
+            encoding="utf-8",
+        )
+        with patch.dict(os.environ, {"AZURE_TRANSLATOR_KEY": "", "AZURE_TRANSLATOR_KEY_SECONDARY": ""}, clear=False):
+            cfg = load_azure_translator_config(env_file=fake_env)
+            assert cfg["key1"] == "dummy_key_1"
+            assert cfg["region"] == "eastasia"
+
+            class _FakeResp(io.BytesIO):
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc_val, exc_tb):
+                    self.close()
+
+            fake_body = json.dumps([{"translations": [{"text": "The lecture was very clear."}]}]).encode("utf-8")
+            with patch("urllib.request.urlopen", return_value=_FakeResp(fake_body)):
+                res = translate_vi_to_en("Thầy giảng rất dễ hiểu.", env_file=fake_env)
+                assert res["source"] == "azure"
+                assert res["text"] == "The lecture was very clear."
+                assert res["error"] == ""
+
+            empty_res = translate_vi_to_en("   ", env_file=fake_env)
+            assert empty_res["source"] == "empty" and empty_res["text"] == ""
+
+        no_env = Path(tmpdir) / ".missing.env"
+        with patch.dict(os.environ, {"AZURE_TRANSLATOR_KEY": "", "AZURE_TRANSLATOR_KEY_SECONDARY": ""}, clear=False):
+            preset_res = translate_vi_to_en(
+                "Thầy cô giảng dạy rất nhiệt tình, giải đáp thắc mắc chi tiết và hỗ trợ sinh viên hết mình.",
+                env_file=no_env,
+            )
+            assert preset_res["source"] == "preset" and "enthusiastically" in preset_res["text"]
+
+            custom_res = translate_vi_to_en("Câu phản hồi chưa từng thấy bao giờ.", env_file=no_env)
+            assert custom_res["source"] == "unavailable" and custom_res["text"] == ""
+
+    print("Translator unit tests passed!")
+
+
 if __name__ == "__main__":
     test_data_splits_and_segmentation()
     test_baseline_fit_predict()
     test_phobert_forward_save_load()
     test_saved_checkpoints_and_metrics()
     test_ui_charts_builders()
+    test_translator_module()
     print("All core and UI chart tests passed successfully!")

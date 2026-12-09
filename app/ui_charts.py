@@ -498,6 +498,46 @@ def inject_vibrant_theme() -> None:
         }
 
         /* PyVi Segmented Tokens & 4 Linguistic Metrics */
+        .translation-box {
+            background: #111827;
+            border: 1px solid #26334D;
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            margin: 0.65rem 0 0.65rem 0;
+        }
+        .translation-hdr {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #E2E8F0;
+            margin-bottom: 0.42rem;
+        }
+        .translation-badge {
+            font-size: 0.67rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            color: #38BDF8;
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 6px;
+            padding: 0.12rem 0.5rem;
+        }
+        .translation-text {
+            font-size: 0.93rem;
+            line-height: 1.5;
+            color: #F8FAFC;
+            font-weight: 500;
+            word-break: break-word;
+        }
+        .translation-muted {
+            font-size: 0.86rem;
+            line-height: 1.45;
+            color: #94A3B8;
+            font-style: italic;
+        }
         .token-box {
             background: #111827;
             border: 1px solid #26334D;
@@ -689,6 +729,48 @@ def render_section_header(badge: str, title: str, subtitle: str, lang: str = "vi
             <span class="section-badge">{html.escape(badge)}</span>
             <div class="section-title">{html.escape(title)}</div>
             <p class="section-subtitle">{html.escape(subtitle)}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_english_translation(
+    translated_text: str,
+    source: str = "azure",
+    lang: str = "vi",
+    error_msg: str = "",
+) -> None:
+    """Hiển thị thẻ dịch sang Tiếng Anh ngay dưới ô nhập phản hồi cho giảng viên/người xem dễ theo dõi."""
+    if not translated_text and not error_msg:
+        return
+    is_en = str(lang).lower() == "en"
+    hdr_title = "🌐 English Translation" if is_en else "🌐 Dịch sang Tiếng Anh"
+    if source == "azure":
+        badge_txt = "Azure Translator"
+    elif source == "preset":
+        badge_txt = "Preset" if is_en else "Dịch sẵn"
+    else:
+        badge_txt = "Offline" if is_en else "Ngoại tuyến"
+
+    if translated_text:
+        body_html = f'<div class="translation-text">{html.escape(translated_text)}</div>'
+    else:
+        fallback_msg = (
+            "Automatic English translation is temporarily unavailable."
+            if is_en
+            else "Chưa thể dịch tự động câu vừa nhập (thiếu kết nối hoặc API key)."
+        )
+        body_html = f'<div class="translation-muted">{html.escape(fallback_msg)}</div>'
+
+    st.markdown(
+        f"""
+        <div class="translation-box">
+            <div class="translation-hdr">
+                <span>{hdr_title}</span>
+                <span class="translation-badge">{html.escape(badge_txt)}</span>
+            </div>
+            {body_html}
         </div>
         """,
         unsafe_allow_html=True,

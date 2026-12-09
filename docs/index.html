@@ -214,6 +214,47 @@
     border-color: #3B82F6;
     font-weight: 600;
   }
+  /* Translation Box */
+  .translation-box {
+    background: #111827;
+    border: 1px solid #26334D;
+    border-radius: 12px;
+    padding: 0.78rem 1rem;
+    margin-bottom: 0.65rem;
+  }
+  .translation-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: #E2E8F0;
+    margin-bottom: 0.42rem;
+    font-weight: 600;
+  }
+  .translation-badge {
+    font-size: 0.67rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #38BDF8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 6px;
+    padding: 0.12rem 0.5rem;
+  }
+  .translation-text {
+    font-size: 0.91rem;
+    line-height: 1.5;
+    color: #F8FAFC;
+    font-weight: 500;
+    word-break: break-word;
+  }
+  .translation-muted {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: #94A3B8;
+    font-style: italic;
+  }
   /* Token Box */
   .token-box {
     background: #111827;
@@ -427,6 +468,8 @@
         <label class="field-label" id="lbl-input">✍️ Câu phản hồi (phân tích tức thời khi gõ):</label>
         <textarea class="neon-textarea" id="feedback-input" placeholder="Gõ câu phản hồi sinh viên tại đây..."></textarea>
 
+        <div id="translation-box-container"></div>
+
         <div id="token-box-container"></div>
       </div>
 
@@ -504,6 +547,19 @@ let activeTab = 1;
 let modeIdx = 0;
 let tab2RenderedLang = null;
 const compoundSet = new Set(BUNDLE.compounds || []);
+const PRESET_EN_TRANSLATIONS = {
+  "Thầy cô giảng dạy rất nhiệt tình, giải đáp thắc mắc chi tiết và hỗ trợ sinh viên hết mình.": "The lecturers teach very enthusiastically, answer questions in detail, and support students wholeheartedly.",
+  "Giảng viên vào lớp trễ, giảng bài quá nhanh và không hướng dẫn sinh viên làm bài tập.": "The lecturer arrives late to class, lectures too fast, and does not guide students on assignments.",
+  "Phòng học khang trang, máy lạnh chạy êm và máy chiếu phục vụ thuyết trình rất sắc nét.": "The classroom is spacious, the air conditioner runs quietly, and the presentation projector is very sharp.",
+  "Phòng học quá nóng bức, máy lạnh bị hỏng và kết nối wifi liên tục bị rớt mạng.": "The classroom is overly hot, the air conditioner is broken, and the Wi-Fi connection keeps dropping.",
+  "Nội dung môn học rất thực tế, bài tập lớn giúp nâng cao kỹ năng nghề nghiệp rõ rệt.": "The course content is very practical, and the major project noticeably improves career skills.",
+  "Lịch thi bố trí quá dày đặc và chương trình học quá nặng về lý thuyết hàn lâm.": "The exam schedule is too tightly packed, and the curriculum is overly heavy on academic theory.",
+  "Nhà trường đã thông báo thời hạn đóng học phí và mở cổng đăng ký môn học học kỳ mới.": "The university has announced the tuition payment deadline and opened course registration for the new semester.",
+  "Cảm ơn nhà trường đã tạo cơ hội cho sinh viên trải nghiệm phòng học xông hơi giữa trưa nắng.": "Thank you to the university for giving students the opportunity to experience a sauna classroom at sunny noon."
+};
+const translationCache = new Map();
+let latestTranslateReqId = 0;
+let translateDebounceTimer = null;
 
 function fmtClass(k) {
   const key = String(k || "").trim().toLowerCase();
@@ -726,6 +782,86 @@ function renderSummaryCard(title, res, latencyMs, accentColor) {
   </div>`;
 }
 
+function renderTranslationBox(translatedText, source, isLoading = false) {
+  const container = document.getElementById("translation-box-container");
+  if (!container) return;
+  const raw = document.getElementById("feedback-input").value.trim();
+  if (!raw) {
+    container.innerHTML = "";
+    return;
+  }
+  const isEn = lang === "en";
+  const hdrTitle = isEn ? "🌐 English Translation" : "🌐 Dịch sang Tiếng Anh";
+  let badge = "Auto Translate";
+  if (source === "preset") badge = isEn ? "Preset" : "Dịch sẵn";
+  else if (isLoading) badge = isEn ? "Translating..." : "Đang dịch...";
+  else if (source === "offline") badge = isEn ? "Offline" : "Ngoại tuyến";
+
+  let bodyHtml = "";
+  if (translatedText) {
+    bodyHtml = `<div class="translation-text">${esc(translatedText)}</div>`;
+  } else if (isLoading) {
+    bodyHtml = `<div class="translation-muted">${isEn ? "Translating Vietnamese feedback to English..." : "Đang dịch sang Tiếng Anh..."}</div>`;
+  } else {
+    bodyHtml = `<div class="translation-muted">${isEn ? "Live translation unavailable offline." : "Chưa thể kết nối dịch vụ dịch tự động."}</div>`;
+  }
+  container.innerHTML = `<div class="translation-box"><div class="translation-hdr"><span>${hdrTitle}</span><span class="translation-badge">${esc(badge)}</span></div>${bodyHtml}</div>`;
+}
+
+async function fetchPublicViToEn(text) {
+  try {
+    const gUrl = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=vi&tl=en&dt=t&q=" + encodeURIComponent(text);
+    const resp = await fetch(gUrl);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        const joined = data[0].map(seg => (Array.isArray(seg) ? seg[0] : "")).join("").trim();
+        if (joined) return joined;
+      }
+    }
+  } catch (e) {}
+  try {
+    const mUrl = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=vi|en";
+    const resp2 = await fetch(mUrl);
+    if (resp2.ok) {
+      const data2 = await resp2.json();
+      const t = data2 && data2.responseData && data2.responseData.translatedText ? String(data2.responseData.translatedText).trim() : "";
+      if (t) return t;
+    }
+  } catch (e) {}
+  return "";
+}
+
+function triggerTranslationForText(rawText) {
+  const clean = (rawText || "").trim();
+  if (translateDebounceTimer) clearTimeout(translateDebounceTimer);
+  if (!clean) {
+    document.getElementById("translation-box-container").innerHTML = "";
+    return;
+  }
+  if (PRESET_EN_TRANSLATIONS[clean]) {
+    renderTranslationBox(PRESET_EN_TRANSLATIONS[clean], "preset", false);
+    return;
+  }
+  if (translationCache.has(clean)) {
+    renderTranslationBox(translationCache.get(clean), "auto", false);
+    return;
+  }
+  const reqId = ++latestTranslateReqId;
+  renderTranslationBox("", "auto", true);
+  translateDebounceTimer = setTimeout(async () => {
+    const translated = await fetchPublicViToEn(clean);
+    if (reqId !== latestTranslateReqId) return;
+    if (translated) {
+      if (translationCache.size > 200) translationCache.clear();
+      translationCache.set(clean, translated);
+      renderTranslationBox(translated, "auto", false);
+    } else {
+      renderTranslationBox("", "offline", false);
+    }
+  }, 420);
+}
+
 function renderTokensBox(segmented) {
   const tokens = segmented.trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) {
@@ -855,11 +991,13 @@ function plotTokenImportance(divId, tokenWeights) {
 function updateLiveDemo() {
   const text = document.getElementById("feedback-input").value.trim();
   if (!text) {
+    document.getElementById("translation-box-container").innerHTML = "";
     document.getElementById("token-box-container").innerHTML = "";
     document.getElementById("summary-cards-container").innerHTML = `<div class="bento-card">${lang === "vi" ? "Gõ câu phản hồi hoặc chọn kịch bản ở cột trái để phân tích thời gian thực." : "Type feedback or select a scenario on the left for real-time analysis."}</div>`;
     return;
   }
   const res = runInference(text);
+  triggerTranslationForText(text);
   renderTokensBox(res.segmented);
 
   const pTitle = lang === "vi" ? "🚀 PhoBERT Đa nhiệm" : "🚀 PhoBERT Multi-Task";
